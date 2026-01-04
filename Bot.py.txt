@@ -1,0 +1,52 @@
+import discord
+from discord.ext import commands
+
+TOKEN = "YOUR_BOT_TOKEN_HERE"
+
+intents = discord.Intents.default()
+intents.members = True
+intents.guilds = True
+
+bot = commands.Bot(command_prefix="!", intents=intents)
+
+# Role → Nickname Prefix mapping
+ROLE_PREFIXES = {
+    "Admin": "[Admin]",
+    "Moderator": "[Mod]",
+    "Member": "[Member]"
+}
+
+@bot.event
+async def on_ready():
+    print(f"Logged in as {bot.user}")
+
+@bot.event
+async def on_member_update(before, after):
+    # Get role names
+    before_roles = {role.name for role in before.roles}
+    after_roles = {role.name for role in after.roles}
+
+    if before_roles == after_roles:
+        return
+
+    prefix = None
+
+    # Highest priority role wins
+    for role_name in ROLE_PREFIXES:
+        if role_name in after_roles:
+            prefix = ROLE_PREFIXES[role_name]
+            break
+
+    base_name = after.name.split("] ")[-1]
+
+    if prefix:
+        new_nick = f"{prefix} {base_name}"
+    else:
+        new_nick = base_name
+
+    try:
+        await after.edit(nick=new_nick)
+    except discord.Forbidden:
+        print("Missing permission to change nickname")
+
+bot.run(TOKEN)
